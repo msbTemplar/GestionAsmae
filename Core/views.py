@@ -74,7 +74,7 @@ def liste_des_formulaire_charges_avec_filtre_Date_facture(request):
     difference = None
     
     if date_debut and date_fin:
-        factures = FormulaireCharge.objects.filter(date_facture_du__range=(date_debut, date_fin)).select_related('charge')
+        factures = FormulaireCharge.objects.filter(date_facture_du__range=(date_debut, date_fin)).select_related('charge').order_by('-id')
         total_montant = factures.aggregate(total=Sum('montant_charge'))['total']
         
         # Obtener el año del rango (por simplicidad, asumimos que inicio y fin están en el mismo año)
@@ -334,7 +334,7 @@ def enregistrer_charge_view(request):
 
 def liste_des_charges(request):
     # venue_list = Venue.objects.all().order_by('?')
-    la_lista_des_charges = Charge.objects.all()
+    la_lista_des_charges = Charge.objects.all().order_by('-id')
     name = request.user.username
     # set pagination
     
