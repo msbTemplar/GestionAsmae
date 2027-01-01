@@ -148,7 +148,18 @@ EMAIL_USE_TLS=True
 EMAIL_PORT=587
 EMAIL_HOST_USER="msb.duck@gmail.com"
 #EMAIL_HOST_PASSWORD="Moha.93345900"
-EMAIL_HOST_PASSWORD="sfki wpcn sxib uojk"
+EMAIL_HOST_PASSWORD="vfkd npia eqsa cjog"
 #EMAIL_AUTH_PASSWORD="anbc ictn simy cfrq"
 #anbc ictn simy cfrq 
 #sfki wpcn sxib uojk     24052024
+
+# Destinatarios de la copia de seguridad (BD + documentos en ZIP).
+# Añade o quita aqui los emails que quieras; el formulario permite añadir uno extra.
+BACKUP_EMAIL_RECIPIENTS = [
+    'msb.motive@gmail.com',
+    'msb.duck@gmail.com',
+    'msb.tesla@gmail.com',
+    'msebti2@gmail.com',
+    'msb.acer@gmail.com',
+    'msb.windmark@gmail.com'
+]

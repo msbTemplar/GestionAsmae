@@ -24,6 +24,9 @@ from django.utils.dateparse import parse_date
 import os
 import shutil
 import zipfile
+import sqlite3
+import tempfile
+from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 
 
@@ -581,3 +584,110 @@ def ResetPassword(request, reset_id):
         return redirect('forgot-password')
     
     return render(request, 'Core/reset_password.html')
+
+
+@login_required
+def backup_par_email(request):
+    """Envía por email un ZIP con un snapshot consistente de la BD + media/ (solo superuser)."""
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    taille_media = 0
+    nombre_documents = 0
+    media_root = settings.MEDIA_ROOT
+    if os.path.isdir(media_root):
+        for root, _, files in os.walk(media_root):
+            for name in files:
+                taille_media += os.path.getsize(os.path.join(root, name))
+                nombre_documents += 1
+
+    if request.method == 'POST':
+        # Destinatarios configurados en settings.py + email extra opcional del formulario
+        destinataires = []
+        for adresse in list(getattr(settings, 'BACKUP_EMAIL_RECIPIENTS', [])) + [request.POST.get('email_destinataire', '').strip()]:
+            if adresse and adresse.lower() not in [d.lower() for d in destinataires]:
+                destinataires.append(adresse)
+        if not destinataires:
+            destinataires = [settings.EMAIL_HOST_USER]
+        today = datetime.today()
+        stamp = today.strftime('%Y%m%d_%H%M%S')
+        max_size = 18 * 1024 * 1024  # Margen por debajo del límite de 25 MB de Gmail
+
+        try:
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                # 1) Snapshot consistente de SQLite (seguro incluso si hay escrituras)
+                snapshot_path = os.path.join(tmp_dir, f'db_{stamp}.sqlite3')
+                src = sqlite3.connect(str(settings.DATABASES['default']['NAME']))
+                dst = sqlite3.connect(snapshot_path)
+                try:
+                    with dst:
+                        src.backup(dst)
+                finally:
+                    dst.close()
+                    src.close()
+
+                # 2) Recoger todos los documentos de media/
+                media_files = []
+                if os.path.isdir(media_root):
+                    for root, _, files in os.walk(media_root):
+                        for name in sorted(files):
+                            full = os.path.join(root, name)
+                            rel = os.path.relpath(full, media_root).replace('\\', '/')
+                            media_files.append((f'media/{rel}', full))
+
+                # 3) Empaquetar en uno o varios ZIP y enviarlos por email
+                parties = []
+                buffer = BytesIO()
+                zf = zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED)
+                zf.write(snapshot_path, f'db_{stamp}.sqlite3')
+                current_size = os.path.getsize(snapshot_path)
+                docs_en_partie = 0
+
+                for arcname, full in media_files:
+                    file_size = os.path.getsize(full)
+                    if current_size + file_size > max_size:
+                        zf.close()
+                        parties.append((buffer.getvalue(), docs_en_partie))
+                        buffer = BytesIO()
+                        zf = zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED)
+                        current_size = 0
+                        docs_en_partie = 0
+                    zf.write(full, arcname)
+                    current_size += file_size
+                    docs_en_partie += 1
+
+                zf.close()
+                parties.append((buffer.getvalue(), docs_en_partie))
+
+                total = len(parties)
+                for i, (zip_bytes, n_docs) in enumerate(parties, 1):
+                    zip_name = f'backup_gestion_asmae_{stamp}' + (f'_part{i}' if total > 1 else '') + '.zip'
+                    email_message = EmailMessage(
+                        subject=f"Copie de sécurité Gestion Asmae ({stamp}) - {i}/{total}",
+                        body=(
+                            f"Copie de sécurité de la base de données et des documents joints.\n"
+                            f"Date : {today.strftime('%Y-%m-%d %H:%M')}\n"
+                            f"Partie : {i}/{total}\n"
+                            f"Documents dans cette partie : {n_docs}\n"
+                        ),
+                        from_email=settings.EMAIL_HOST_USER,
+                        to=destinataires,
+                    )
+                    email_message.attach(zip_name, zip_bytes, 'application/zip')
+                    email_message.send(fail_silently=False)
+
+            messages.success(
+                request,
+                f"Copie de sécurité envoyée à {len(destinataires)} destinataire(s) "
+                f"({', '.join(destinataires)}) : {total} ZIP, {nombre_documents} documents.",
+            )
+        except Exception as e:
+            messages.error(request, f"Erreur lors de l'envoi de la copie de sécurité : {e}")
+
+        return redirect('backup_email')
+
+    return render(request, 'Core/backup_email.html', {
+        'destinataires': getattr(settings, 'BACKUP_EMAIL_RECIPIENTS', []),
+        'taille_media_mo': round(taille_media / (1024 * 1024), 1),
+        'nombre_documents': nombre_documents,
+    })

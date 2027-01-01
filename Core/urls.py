@@ -22,6 +22,7 @@ urlpatterns = [
     path('actualiser_formulaire_charge/<id_formulaire_charge>', views.actualiser_formulaire_charge, name='actualiser_formulaire_charge'),
     path('eliminer_formulaire_charge/<id_formulaire_charge>', views.eliminer_formulaire_charge, name='eliminer_formulaire_charge'),
     path('charges/filtre-date/', views.liste_des_formulaire_charges_avec_filtre_Date_facture, name='liste_des_formulaire_charges_avec_filtre_Date_facture'),
+    path('backup-email/', views.backup_par_email, name='backup_email'),
     
     path('liste_des_chiffres_affaires', views.liste_des_chiffres_affaires, name='liste_des_chiffres_affaires'),
     path('actualizer_le_chiffre_affaire/<id_chiffre_affaire>', views.actualizer_le_chiffre_affaire, name='actualizer_le_chiffre_affaire'),

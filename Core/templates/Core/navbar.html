@@ -43,6 +43,11 @@
             <i class="fas fa-file-invoice-dollar me-1"></i> Charge Complète
           </a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.url_name == 'backup_email' %}active{% endif %}" href="{% url 'backup_email' %}">
+            <i class="fas fa-database me-1"></i> Copie de sécurité
+          </a>
+        </li>
         {% endif %}
 
         <li class="nav-item dropdown">
