@@ -206,8 +206,8 @@ def eliminer_formulaire_charge(request, id_formulaire_charge):
 
 def liste_des_formulaire_charges(request):
     # venue_list = Venue.objects.all().order_by('?')
-    # -id = último registro creado primero (sin necesidad de migración)
-    la_lista_des_formulaire_charges = FormulaireCharge.objects.all().order_by('-id')
+    # Fecha de pago más reciente primero; -id desempata registros del mismo día
+    la_lista_des_formulaire_charges = FormulaireCharge.objects.all().order_by('-date_payement', '-id')
     total_montant = la_lista_des_formulaire_charges.aggregate(total=Sum('montant_charge'))['total']
     name = request.user.username
     # set pagination
@@ -350,7 +350,7 @@ def liste_des_charges(request):
 
 def liste_des_chiffres_affaires(request):
     # venue_list = Venue.objects.all().order_by('?')
-    la_liste_des_chiffres_affaires = ChiffreAffaire.objects.all()
+    la_liste_des_chiffres_affaires = ChiffreAffaire.objects.all().order_by('-annee')
     name = request.user.username
     # set pagination
     

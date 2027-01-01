@@ -1,19 +1,54 @@
 {% extends 'Core/base.html' %}
-    
-    {% load static %}
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home</title>
-</head>
-<body>
-    <P>Hello World</P>
-    <br><br>
-    
-    {% block content %}
-    
-    {% endblock %}
+{% load static %}
 
-    
-    <a href="{% url 'logout' %}">Logout</a>
-</body>
-</html>
+{% block content %}
+<div class="row align-items-center mb-4">
+  <div class="col-md-8">
+    <h1>Bienvenue sur Gestion Asmae</h1>
+    <p class="text-muted mb-0">Gestion des charges et du chiffre d'affaires de l'immeuble.</p>
+  </div>
+  {% if user.is_authenticated %}
+  <div class="col-md-4 text-md-end">
+    <span class="user-pill">Connecté(e) : {{ user.username }}</span>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  {% if user.is_superuser %}
+  <div class="col-md-4">
+    <div class="card h-100 p-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <span class="bg-primary bg-opacity-10 text-primary rounded-3 p-3"><i class="fas fa-tags fa-lg"></i></span>
+        <h5 class="mb-0">Les Charges</h5>
+      </div>
+      <p class="text-muted small">Consulter et gérer la liste des charges de l'immeuble.</p>
+      <a href="{% url 'liste_des_charges' %}" class="btn btn-primary mt-auto align-self-start">Voir les charges</a>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if user.is_authenticated %}
+  <div class="col-md-4">
+    <div class="card h-100 p-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <span class="bg-info bg-opacity-10 text-info rounded-3 p-3"><i class="fas fa-list-alt fa-lg"></i></span>
+        <h5 class="mb-0">Détails des charges</h5>
+      </div>
+      <p class="text-muted small">Toutes les factures enregistrées, du plus récent au plus ancien.</p>
+      <a href="{% url 'liste_des_formulaire_charges' %}" class="btn btn-primary mt-auto align-self-start">Ouvrir la liste</a>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100 p-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <span class="bg-success bg-opacity-10 text-success rounded-3 p-3"><i class="fas fa-calendar-alt fa-lg"></i></span>
+        <h5 class="mb-0">Filtre par date</h5>
+      </div>
+      <p class="text-muted small">Filtrer les factures et exporter l'Excel avec les documents joints.</p>
+      <a href="{% url 'liste_des_formulaire_charges_avec_filtre_Date_facture' %}" class="btn btn-success mt-auto align-self-start">Filtrer</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
