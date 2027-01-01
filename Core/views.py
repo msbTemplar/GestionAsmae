@@ -206,7 +206,8 @@ def eliminer_formulaire_charge(request, id_formulaire_charge):
 
 def liste_des_formulaire_charges(request):
     # venue_list = Venue.objects.all().order_by('?')
-    la_lista_des_formulaire_charges = FormulaireCharge.objects.all()
+    # -id = último registro creado primero (sin necesidad de migración)
+    la_lista_des_formulaire_charges = FormulaireCharge.objects.all().order_by('-id')
     total_montant = la_lista_des_formulaire_charges.aggregate(total=Sum('montant_charge'))['total']
     name = request.user.username
     # set pagination

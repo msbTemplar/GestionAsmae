@@ -194,8 +194,8 @@
 
  <script type="text/javascript">
     $(document).ready(function () {
-      $('#laLista_cotization').DataTable();
-      select: true
+      // order: [] conserva el orden del servidor (-id: último creado primero)
+      $('#laLista_cotization').DataTable({ order: [] });
 
     });
     
