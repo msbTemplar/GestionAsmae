@@ -20,7 +20,13 @@
         </div>
       </div>
 
-      <form method="post">
+      <div id="backup-loader" class="alert alert-info d-none" role="status">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+        <strong>Envoi de la copie de sécurité en cours...</strong>
+        Préparation du ZIP et envoi par email, veuillez patienter (cela peut prendre quelques secondes).
+      </div>
+
+      <form method="post" id="backup-form">
         {% csrf_token %}
         <div class="mb-3">
           <label for="email_destinataire" class="form-label">Email supplémentaire (facultatif)</label>
@@ -28,11 +34,31 @@
                  class="form-control" placeholder="autre.adresse@exemple.com">
           <div class="form-text">Laissez vide pour envoyer uniquement aux adresses de <code>settings.py</code>.</div>
         </div>
-        <button type="submit" class="btn btn-primary">
+        <button type="submit" class="btn btn-primary" id="backup-submit">
           <i class="fas fa-paper-plane me-1"></i> Envoyer la copie de sécurité
         </button>
       </form>
     </div>
   </div>
 </div>
+
+<script>
+  (function () {
+    var form = document.getElementById('backup-form');
+    var btn = document.getElementById('backup-submit');
+    var loader = document.getElementById('backup-loader');
+    var enviando = false;
+
+    form.addEventListener('submit', function (e) {
+      if (enviando) return;
+      enviando = true;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Envoi en cours...';
+      loader.classList.remove('d-none');
+      // Dar tiempo al navegador a pintar el aviso antes de bloquear con el POST
+      e.preventDefault();
+      setTimeout(function () { form.submit(); }, 100);
+    });
+  })();
+</script>
 {% endblock %}
