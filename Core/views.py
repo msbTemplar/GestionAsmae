@@ -21,18 +21,59 @@ from django.http import HttpResponse
 from openpyxl import Workbook
 from io import BytesIO
 from django.utils.dateparse import parse_date
+import os
+import shutil
+import zipfile
+from django.core.files.storage import default_storage
+
+
+def _build_charges_excel(factures, total_montant, chiffre_affaire, difference, fichiers_zip=None):
+    """Construye el libro Excel de charges; si fichiers_zip se pasa, la columna
+    'Nom du fichier' contiene la ruta del archivo dentro del ZIP."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Formulaire Charge"
+
+    headers = ['Date Paiement', 'Charge', 'Date Facture Du', 'Date Facture Au', 'Mois', 'Montant', 'Nom du fichier']
+    ws.append(headers)
+
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+
+    for item in factures:
+        if fichiers_zip is None:
+            nom_fichier = item.image_charge.name if item.image_charge else ''
+        else:
+            nom_fichier = fichiers_zip.get(item.pk, '')
+
+        row = [
+            item.date_payement.strftime('%Y-%m-%d %H:%M'),
+            item.charge.nome_charge if item.charge else '',
+            item.date_facture_du.strftime('%Y-%m-%d'),
+            item.date_facture_au.strftime('%Y-%m-%d') if item.date_facture_au else '',
+            item.get_mois_display(),
+            float(item.montant_charge),
+            nom_fichier,
+        ]
+        ws.append(row)
+
+    ws.append(['Total Montant', '', '', '', '', total_montant])
+    ws.append(['Chiffre Affaire', '', '', '', '', float(chiffre_affaire.montant) if chiffre_affaire else 0])
+    ws.append(['Diference Chiffre affaire - total', '', '', '', '', float(difference or 0)])
+    return wb
+
 
 def liste_des_formulaire_charges_avec_filtre_Date_facture(request):
     factures = []
-    date_debut = request.GET.get('date_debut')
-    date_fin = request.GET.get('date_fin')
+    date_debut_str = request.GET.get('date_debut', '')
+    date_fin_str = request.GET.get('date_fin', '')
+    date_debut = parse_date(date_debut_str) if date_debut_str else None
+    date_fin = parse_date(date_fin_str) if date_fin_str else None
     total_montant = 0
     chiffre_affaire = None
     difference = None
     
     if date_debut and date_fin:
-        date_debut = parse_date(date_debut)
-        date_fin = parse_date(date_fin)
         factures = FormulaireCharge.objects.filter(date_facture_du__range=(date_debut, date_fin)).select_related('charge')
         total_montant = factures.aggregate(total=Sum('montant_charge'))['total']
         
@@ -45,62 +86,60 @@ def liste_des_formulaire_charges_avec_filtre_Date_facture(request):
             chiffre_affaire = None
             difference = None
         
-        if request.GET.get('export') == 'excel':
-            # Crear un libro de trabajo y una hoja
+        export = request.GET.get('export')
+        if export in ('excel', 'zip'):
             today = datetime.today()
-            wb = openpyxl.Workbook()
-            ws = wb.active
-            ws.title = "Formulaire Charge"
-            
-            # Crear una nueva hoja para la tabla
-            #ws2 = wb.create_sheet(title="Formulaire Concierge")
+            base_filename = f"liste_charges_immeuble_filtrer_date_facture_{today.strftime('%Y%m%d_%H%M%S')}"
+            excel_filename = f"{base_filename}.xlsx"
 
-            # Agregar los encabezados de la tabla
-            headers = ['Date Paiement', 'Charge', 'Date Facture Du', 'Date Facture Au','Mois', 'Montant', 'Nom du fichier']
-            
-            #if request.user.is_superuser:
-                #headers.extend(['Imprimer pdf', 'Actualiser', 'Eliminer'])
-            ws.append(headers)
+            # Para el ZIP se recogen todos los documentos adjuntos del rango
+            fichiers_zip = {}
+            documents_a_ajouter = []
+            if export == 'zip':
+                for item in factures:
+                    if not item.image_charge:
+                        fichiers_zip[item.pk] = ''
+                        continue
+                    nom_original = os.path.basename(item.image_charge.name).replace('/', '_').replace('\\', '_')
+                    arcname = f"documents/{item.pk}_{nom_original}"
+                    if default_storage.exists(item.image_charge.name):
+                        fichiers_zip[item.pk] = arcname
+                        documents_a_ajouter.append((arcname, item.image_charge))
+                    else:
+                        fichiers_zip[item.pk] = 'Fichier introuvable'
 
-            # Aplicar negrita a los encabezados
-            for cell in ws[1]:
-                cell.font = Font(bold=True)
-
-            # Agregar los datos de la tabla
-            for item in factures:
-                row = [
-                    item.date_payement.strftime('%Y-%m-%d %H:%M'),
-                    item.charge.nome_charge if item.charge else '',
-                    item.date_facture_du.strftime('%Y-%m-%d'),
-                    item.date_facture_au.strftime('%Y-%m-%d'),
-                    item.get_mois_display(),  # Para mostrar el nombre del mes en lugar de '01', '02'...
-                    float(item.montant_charge),
-                    item.image_charge.name if item.image_charge else ''
-                ]
-                #if request.user.is_superuser:
-                    #row.extend(['Imprimer', 'Actualiser', 'Eliminer'])
-                ws.append(row)
-                
-            ws.append(['Total Montant', '', '','','', total_montant])
-            ws.append(['Chiffre Affaire', '', '', '','', float(chiffre_affaire.montant) if chiffre_affaire else 0])
-            ws.append(['Diference Chiffre affaire - total', '', '','', '', float(difference or 0)])
-            
-            # Crear una respuesta HTTP con el archivo Excel
-            filename = f"liste_charges_immeuble_filtrer_date_facture_{today.strftime('%Y%m%d_%H%M%S')}.xlsx"
+            wb = _build_charges_excel(
+                factures, total_montant, chiffre_affaire, difference,
+                fichiers_zip if export == 'zip' else None,
+            )
             output = BytesIO()
             wb.save(output)
             output.seek(0)
 
-            response = HttpResponse(output, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-            #response['Content-Disposition'] = 'attachment; filename=lista_paie_concierge.xlsx'
-            response['Content-Disposition'] = f'attachment; filename={filename}'
-            
+            if export == 'excel':
+                response = HttpResponse(
+                    output,
+                    content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                )
+                response['Content-Disposition'] = f'attachment; filename="{excel_filename}"'
+                return response
+
+            zip_buffer = BytesIO()
+            with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr(excel_filename, output.getvalue())
+                for arcname, field_file in documents_a_ajouter:
+                    with field_file.open('rb') as src, zf.open(arcname, 'w') as dst:
+                        shutil.copyfileobj(src, dst)
+            zip_buffer.seek(0)
+
+            response = HttpResponse(zip_buffer, content_type='application/zip')
+            response['Content-Disposition'] = f'attachment; filename="{base_filename}.zip"'
             return response
     
     return render(request, 'Core/liste_factures_filtrees.html', {
         'factures': factures,
-        'date_debut': request.GET.get('date_debut', ''),
-        'date_fin': request.GET.get('date_fin', ''),
+        'date_debut': date_debut_str,
+        'date_fin': date_fin_str,
         'total_montant': total_montant,
         'chiffre_affaire': chiffre_affaire,
         'difference': difference,

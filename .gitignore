@@ -1,0 +1,26 @@
+# Base de datos (no subir la BD local)
+db.sqlite3
+*.sqlite3
+*.sqlite3-journal
+*.db
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.env
+.env.*
+!.env.example
+staticfiles/
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

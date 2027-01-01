@@ -15,7 +15,7 @@
   
   <!-- antes venue_list-->
 
-  <table class="table table-striped table-hover table-bordered border-primary shadow rounded custom-table">
+  <table class="table table-striped table-hover table-bordered border-primary shadow rounded custom-table" id="charges-table">
     <thead>
       <tr>
         <th scope="col" class="text-center">Nom Charge</th>
@@ -128,7 +128,15 @@
   </nav>
 
   <br />
+<script type="text/javascript">
+    $(document).ready(function () {
+      $('#charges-table').DataTable();
+      select: true
 
+    });
+  
+  
+  </script>
 
 
 {% endblock %}
